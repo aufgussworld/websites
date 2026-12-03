@@ -321,7 +321,7 @@ footer .credits { margin-left: auto; }
         <span>Click the clock.</span><span>See your day.</span>
       </h1>
       <p class="lede">Clockendar shows your Google Calendar and the weather in a panel that opens when you click the clock on the Windows taskbar.</p>
-      <div class="ctas">
+      <div class="ctas" id="download">
         <a class="btn btn-primary" href="download/Clockendar.exe" download>
           <svg class="icon" aria-hidden="true"><use href="#i-dl"/></svg>
           Download for Windows
@@ -331,7 +331,7 @@ footer .credits { margin-left: auto; }
           Buy me a coffee
         </a>
       </div>
-      <p class="fine">Free, no account, no ads. Windows 11 and 10, version 1.6.0, 11 MB.</p>
+      <p class="fine">Free, no account, no ads. Windows 11 and 10, version 1.8.0, 11 MB.</p>
       <p class="try">
         <svg class="icon" aria-hidden="true"><use href="#i-pointer"/></svg>
         
@@ -495,14 +495,15 @@ footer .credits { margin-left: auto; }
 <section class="block wrap privacy" id="privacy" aria-labelledby="privacy-title">
   <div>
     <h2 id="privacy-title">Privacy policy</h2>
-    <p>Clockendar does not collect data about you. There are no accounts, ads or usage statistics, and nothing is sent to the author.</p>
+    <p>Clockendar does not collect data about you. There are no accounts, ads or usage statistics, and nothing about you is sent to the author.</p>
     <h3>What stays on your computer</h3>
-    <p>Settings – calendar addresses, weather places, language and look – as well as downloaded calendars and forecasts are stored only in the program's folder on your computer.</p>
+    <p>Settings – calendar addresses, weather places, language and look – as well as downloaded calendars and forecasts are stored only on your computer: in the program's folder, or for the Microsoft Store version in your user profile (<span class="ui">AppData\Local\Clockendar</span>).</p>
     <h3>What the program connects to</h3>
     <ul>
       <li>The calendar addresses you paste in yourself (e.g. Google Calendar), to download your events.</li>
       <li>The MET Norway weather service (api.met.no), to download forecasts. It sends only the place's coordinates, rounded to about 10 metres.</li>
       <li>The OpenStreetMap place search (Nominatim), only when you click <span class="ui">Search</span> in the weather settings. It sends the name you typed.</li>
+      <li>clockendar.eu, only in the version downloaded from this website: about once a week, and when you click <span class="ui">Check now</span> in the settings, to see whether a newer version is out. It downloads a small file with the version number and sends nothing about you. You can switch the weekly check off in the settings. The Microsoft Store version is updated by the Store and never asks.</li>
     </ul>
     <p>Like with any connection, these services see your computer's IP address and follow their own privacy policies. The buttons that open Google Maps or your calendar in the browser only do so when you click them.</p>
     <h3>This website</h3>
