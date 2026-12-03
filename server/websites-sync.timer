@@ -1,0 +1,10 @@
+[Unit]
+Description=Co 5 minut sprawdza, czy na GitHubie jest nowa wersja stron
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

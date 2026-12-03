@@ -1,0 +1,30 @@
+# Strony statyczne z tego repozytorium. Kontener `websites` w sieci `edge` – wystawia go brama Caddy (/srv/caddy).
+# Na serwerze repozytorium leży w /srv/websites; server/install.sh uruchamia to raz, potem zmiany pobiera
+# websites-sync.timer (co 5 minut).
+name: websites
+
+services:
+  websites:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy run --config /srv/www/server/Caddyfile --adapter caddyfile
+    volumes:
+      # Cały katalog repozytorium (nie pojedyncze pliki): po `git reset` nowe pliki są od razu widoczne.
+      - /srv/websites:/srv/www:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    security_opt: ['no-new-privileges:true']
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:
+    external: true

@@ -1,0 +1,8 @@
+[Unit]
+Description=Pobranie nowej wersji stron z GitHuba (aufgussworld/websites)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /srv/websites/server/sync.sh

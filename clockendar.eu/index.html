@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clockendar – your calendar and weather when you click the Windows clock</title>
+<meta name="description" content="Clockendar is a free app for Windows 11 and 10: click the clock on the taskbar to see your Google Calendar and the weather.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#5B44AB">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://clockendar.eu/">
+<meta property="og:title" content="Clockendar – click the clock, see your day">
+<meta property="og:description" content="Your Google Calendar and the weather in a panel that opens when you click the clock on the Windows taskbar. Free.">
+<meta property="og:image" content="https://clockendar.eu/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root {
+  --bg: #F5F4FD; --bg2: #ECEAFB; --ink: #16132E; --ink2: #4A4766; --line: #DCDAF2;
+  --card: #FBFBFF; --head: #E6E4FA; --violet: #5B44AB; --violet-h: #4E39A0; --on-violet: #fff;
+  --link: #3B1FB8; --icon: #2A1A86; --illus: #E3DFFB; --paper: #fff; --grid: #B8AEF2;
+  --field: #fff; --field-line: #8E8AAE;
+  /* Windows-style flyout (the real calendar follows Windows) */
+  --w-bg: #F3F3F3; --w-ink: #1A1A1A; --w-2: #5C5C5C; --w-3: #8A8A8A; --w-hover: #E6E6E6;
+  --w-div: #E0E0E0; --w-acc: #5B44AB; --w-on: #fff; --w-edge: rgba(0,0,0,.08);
+  --display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(.1, .9, .2, 1);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17142B; --bg2: #1E1A36; --ink: #ECEAFB; --ink2: #B7B2D9; --line: #342E5C;
+    --card: #201C3A; --head: #2A2450; --violet: #6E56D8; --violet-h: #7B63E0;
+    --link: #B3A4FF; --icon: #B9AEFF; --illus: #2C2654; --paper: #E9E6FF; --grid: #B9AEFF;
+    --field: #1A1730; --field-line: #6A61A8;
+    --w-bg: #2B2B2B; --w-ink: #fff; --w-2: #CFCFCF; --w-3: #8A8A8A; --w-hover: #383838;
+    --w-div: #3D3D3D; --w-acc: #B9AEFF; --w-on: #16132E; --w-edge: rgba(255,255,255,.07);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; border-radius: 4px; }
+img, svg { display: block; }
+.wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { display: flex; align-items: center; gap: 24px; padding: 18px 0; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 600 1.25rem/1 var(--display); letter-spacing: -.01em; }
+.brand img { width: 30px; height: 30px; }
+.top nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: .9375rem; }
+.top nav a { color: var(--ink2); text-decoration: none; }
+.top nav a:hover { color: var(--ink); text-decoration: underline; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px;
+  border-radius: 8px; font: 600 1rem/1 var(--text); text-decoration: none; cursor: pointer;
+  border: 1px solid transparent;
+}
+.btn .icon { width: 20px; height: 20px; }
+.btn-primary { background: var(--violet); color: var(--on-violet); }
+.btn-primary:hover { background: var(--violet-h); }
+.btn-quiet { background: var(--card); color: var(--ink); border-color: var(--line); }
+.btn-quiet:hover { background: var(--head); }
+
+/* ---------- Stage: a Windows desktop with the real-size flyout ---------- */
+.stage {
+  position: relative; overflow: hidden; border-radius: 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 384px; grid-template-rows: 1fr 48px;
+  min-height: 720px; color: #F3F1FF;
+  background:
+    radial-gradient(900px 520px at 78% 22%, #5A47B5 0%, rgba(90,71,181,0) 62%),
+    radial-gradient(700px 480px at 4% 100%, #3A2C86 0%, rgba(58,44,134,0) 60%),
+    linear-gradient(165deg, #2A2163 0%, #1A1540 55%, #110E27 100%);
+}
+.stage::after { /* faint horizon line on the wallpaper */
+  content: ""; position: absolute; inset: auto 0 48px 0; height: 46%;
+  background: radial-gradient(120% 100% at 50% 100%, rgba(185,174,255,.16), rgba(185,174,255,0) 70%);
+  pointer-events: none;
+}
+.copy { position: relative; z-index: 1; align-self: center; padding: 56px 24px 56px 64px; max-width: 760px; }
+.copy h1 {
+  margin: 0 0 22px; font: 600 clamp(2.6rem, 5vw, 4.25rem)/1.02 var(--display); letter-spacing: -.028em;
+}
+.copy h1 span { display: block; }
+.lede { margin: 0 0 30px; font-size: 1.1875rem; line-height: 1.55; color: #D6D0F7; max-width: 36ch; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.stage .btn-primary { background: #6E56D8; }
+.stage .btn-primary:hover { background: #7B63E0; }
+.stage .btn-quiet { background: rgba(255,255,255,.06); color: #fff; border-color: rgba(255,255,255,.28); }
+.stage .btn-quiet:hover { background: rgba(255,255,255,.12); }
+.fine { margin: 18px 0 0; font-size: .875rem; color: #B9B2E6; }
+.try { margin: 34px 0 0; display: flex; gap: 12px; align-items: flex-start; font-size: .9375rem; color: #D6D0F7; max-width: 40ch; }
+.try svg { margin-top: 3px; color: #B9AEFF; }
+
+.desk { position: relative; z-index: 1; min-height: 650px; }
+
+/* Taskbar */
+.taskbar {
+  grid-column: 1 / -1; position: relative; z-index: 2; display: flex; align-items: center;
+  height: 48px; padding: 0 8px 0 16px; background: rgba(28, 24, 52, .86);
+  border-top: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(24px);
+}
+.apps { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.apps i { width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; }
+.apps i::before { content: ""; width: 24px; height: 24px; border-radius: 6px; background: var(--c); opacity: .9; }
+.tray { margin-left: auto; display: flex; align-items: center; gap: 2px; color: #fff; }
+.tray > svg { width: 16px; height: 16px; margin: 0 7px; opacity: .92; }
+.clock {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  height: 40px; padding: 0 10px; margin-left: 4px; border: 0; border-radius: 4px; background: none;
+  color: #fff; font: 400 12px/1.25 var(--text); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.clock:hover { background: rgba(255,255,255,.08); }
+.clock[aria-expanded="true"] { background: rgba(255,255,255,.12); }
+
+/* Flyout (calendar follows Windows, weather follows the Clockendar look) */
+.flyout {
+  position: absolute; right: 12px; bottom: 12px; width: min(360px, calc(100% - 24px));
+  color: var(--w-ink); background: var(--w-bg); border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--w-edge), 0 32px 64px rgba(0,0,0,.36), 0 2px 21px rgba(0,0,0,.22);
+  font: 400 13px/1.3 var(--text); text-align: left; overflow: hidden;
+  transform: translateY(0); opacity: 1; visibility: visible;
+  transition: transform 260ms var(--ease), opacity 160ms linear, visibility 0s;
+}
+.flyout.closed { transform: translateY(28px); opacity: 0; visibility: hidden;
+  transition: transform 160ms ease-in, opacity 120ms linear, visibility 0s 160ms; }
+@media (prefers-reduced-motion: reduce) { .flyout, .flyout.closed { transition: none; transform: none; } }
+.flyout button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.fx-head { display: flex; align-items: center; height: 48px; padding: 0 12px 0 20px; }
+.fx-head h2 { margin: 0; flex: 1; min-width: 0; font: 600 15px/1.2 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib { width: 40px; height: 36px; border-radius: 4px; display: grid; place-items: center; }
+.ib:hover { background: var(--w-hover); }
+.ib .icon { width: 17px; height: 17px; }
+.div { height: 1px; background: var(--w-div); }
+.month { display: flex; align-items: center; height: 36px; margin-top: 8px; padding: 0 16px 0 20px; }
+.month span { flex: 1; font: 600 14px/1 var(--text); }
+.month .ib { width: 36px; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); padding: 4px 14px 8px; }
+.wd { height: 28px; display: grid; place-items: center; font-size: 12px; }
+.day { position: relative; height: 40px; display: grid; place-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.day::before { content: ""; position: absolute; width: 34px; height: 34px; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; }
+.day:hover::before { background: var(--w-hover); }
+.day > b { position: relative; font-weight: 400; }
+.day.out { color: var(--w-3); }
+.day.sel::before { box-shadow: inset 0 0 0 1.5px var(--w-acc); }
+.day.today::before { background: var(--w-acc); box-shadow: none; }
+.day.today { color: var(--w-on); }
+.day i { position: absolute; left: 50%; top: calc(50% + 9px); width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dot); }
+.day.today i { background: var(--w-on); }
+.dtitle { display: flex; align-items: center; height: 32px; margin-top: 8px; padding: 0 20px; font: 600 14px/1 var(--text); }
+.rows { height: 114px; padding: 0 12px; }
+.row { display: flex; align-items: center; height: 38px; border-radius: 4px; }
+.row:hover { background: var(--w-hover); }
+.row .bar { width: 4px; height: 22px; margin: 0 8px; border-radius: 2px; background: var(--c); flex: none; }
+.row .t { width: 104px; flex: none; color: var(--w-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .s { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
+.row.none { color: var(--w-2); padding-left: 8px; }
+.status { height: 22px; margin-top: 2px; padding: 0 20px; font-size: 11px; color: var(--w-3); display: flex; align-items: center; }
+.fx-foot { display: flex; justify-content: space-between; height: 48px; padding: 4px 8px; margin-top: 4px; }
+.fx-foot span { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 4px; white-space: nowrap; }
+.fx-foot .icon { width: 16px; height: 16px; }
+
+/* Weather view inside the flyout */
+.flyout.wx { color: var(--ink); background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 32px 64px rgba(0,0,0,.36), 0 2px 21px rgba(0,0,0,.22); }
+.wxv .ib:hover { background: var(--head); }
+.wxv .div { background: var(--line); }
+.place {
+  flex: 1; min-width: 0; height: 36px; margin: 0 6px 0 -10px; padding: 0 12px; display: flex; align-items: center;
+  justify-content: space-between; border: 1px solid var(--field-line); border-radius: 6px; background: var(--field);
+  font: 600 15px/1 var(--text);
+}
+.place .icon { width: 14px; height: 14px; }
+.now { display: grid; grid-template-columns: 80px 1fr auto; align-items: center; height: 96px; padding: 0 14px; }
+.now img { width: 76px; height: 76px; }
+.now .tmp { font: 600 40px/1 var(--text); padding-left: 4px; font-variant-numeric: tabular-nums; }
+.now ul { list-style: none; margin: 0; padding: 0; text-align: right; font-size: 14px; line-height: 24px; }
+.hours { display: grid; grid-template-columns: 58px repeat(7, 1fr); padding: 6px 14px 4px; font-size: 12px; text-align: center; }
+.hours > * { display: grid; place-items: center; }
+.hours .lb { justify-items: start; color: var(--ink2); }
+.hours .h { height: 20px; color: var(--ink2); }
+.hours .ic { height: 36px; }
+.hours .ic img { width: 30px; height: 30px; }
+.hours .tp { height: 22px; font-weight: 600; font-size: 13px; }
+.hours .pr, .hours .gu { height: 22px; }
+.days { padding: 4px 8px 0; }
+.drow { display: grid; grid-template-columns: 96px 32px 1fr 60px 60px; align-items: center; height: 34px; padding: 0 6px; font-size: 12px; }
+.drow b { font-weight: 400; font-size: 13px; white-space: nowrap; }
+.drow:first-child b { font-weight: 600; }
+.drow img { width: 28px; height: 28px; margin: 0 auto; }
+.drow .mm { text-align: center; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.drow .pp { text-align: center; }
+.drow .gg { text-align: right; color: var(--ink2); }
+.wxfoot { height: 36px; display: flex; align-items: center; padding: 0 14px 4px; font-size: 12px; color: var(--ink2); }
+
+/* ---------- Content sections ---------- */
+section.block { padding: 112px 0 0; }
+.block h2 { margin: 0 0 16px; font: 600 clamp(1.9rem, 3.2vw, 2.5rem)/1.12 var(--display); letter-spacing: -.02em; }
+.block .intro { margin: 0; max-width: 60ch; color: var(--ink2); font-size: 1.125rem; }
+
+.what { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 48px; }
+.what h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font: 600 1.25rem/1.25 var(--display); }
+.what h3 .icon { width: 24px; height: 24px; color: var(--icon); }
+.what p { margin: 0; color: var(--ink2); max-width: 42ch; }
+.what article { padding-top: 22px; border-top: 2px solid var(--line); }
+
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 64px; align-items: center; margin-top: 48px; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steps li { position: relative; padding: 0 0 34px 64px; counter-increment: step; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -2px; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--violet); color: var(--on-violet); font: 600 1.0625rem/1 var(--display);
+}
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 46px; bottom: 6px; width: 2px; background: var(--line); }
+.steps h3 { margin: 0 0 6px; font: 600 1.1875rem/1.3 var(--display); }
+.steps p { margin: 0; color: var(--ink2); max-width: 58ch; }
+.steps .note { margin-top: 10px; font-size: .9375rem; padding: 12px 16px; border-left: 3px solid var(--grid); background: var(--bg2); border-radius: 0 8px 8px 0; }
+kbd, .ui { font: 600 .95em/1 var(--text); color: var(--ink); }
+.illus { width: 100%; height: auto; }
+
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 48px; margin: 40px 0 0; }
+.facts div { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.facts dt { font-size: .875rem; color: var(--ink2); margin-bottom: 2px; }
+.facts dd { margin: 0; font-weight: 600; }
+.facts .langlist { font-weight: 400; color: var(--ink2); font-size: .9375rem; }
+
+.coffee {
+  margin-top: 112px; padding: 56px 64px; border-radius: 20px; background: var(--head);
+  display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 40px; align-items: center;
+}
+.coffee h2 { margin: 0 0 10px; font: 600 clamp(1.9rem, 3.2vw, 2.5rem)/1.12 var(--display); letter-spacing: -.02em; }
+.coffee p { margin: 0 0 24px; max-width: 56ch; color: var(--ink2); font-size: 1.125rem; }
+.coffee .ctas .btn-quiet { background: var(--bg); }
+.cup { width: 120px; height: 120px; color: var(--violet); }
+
+.privacy > div { max-width: 760px; }
+.privacy h3 { margin: 32px 0 8px; font: 600 1.125rem/1.3 var(--display); }
+.privacy p, .privacy li { color: var(--ink2); }
+.privacy ul { padding-left: 1.2em; margin: 8px 0; }
+.privacy li { margin: 6px 0; }
+.privacy .date { font-size: .9375rem; }
+
+footer { margin-top: 112px; padding: 32px 0 48px; border-top: 1px solid var(--line); font-size: .875rem; color: var(--ink2); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
+footer .credits { margin-left: auto; }
+
+@media (max-width: 1080px) {
+  .what { grid-template-columns: 1fr; gap: 28px; }
+  .facts { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 960px) {
+  .stage { grid-template-columns: 1fr; grid-template-rows: auto auto 48px; border-radius: 16px; }
+  .copy { padding: 40px 28px 8px; }
+  .desk { min-height: 640px; }
+  .flyout { left: 50%; right: auto; transform: translateX(-50%); }
+  .flyout.closed { transform: translate(-50%, 28px); }
+  .apps i:nth-child(n+4) { display: none; }
+  .setup { grid-template-columns: 1fr; gap: 24px; }
+  .setup .illus { max-width: 260px; order: -1; }
+  .coffee { grid-template-columns: 1fr; padding: 40px 28px; gap: 16px; }
+  .cup { width: 72px; height: 72px; }
+  
+}
+@media (max-width: 560px) {
+  .wrap { width: min(1200px, 100% - 24px); }
+  .facts { grid-template-columns: 1fr; }
+  .apps { display: none; }
+  .tray > svg:nth-child(-n+2) { display: none; }
+  section.block { padding-top: 80px; }
+  .coffee { margin-top: 80px; }
+  footer .credits { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.88 9.87 L21.17 10.43 L21.17 13.57 L18.88 14.13 L18.37 15.36 L19.59 17.37 L17.37 19.59 L15.36 18.37 L14.13 18.88 L13.57 21.17 L10.43 21.17 L9.87 18.88 L8.64 18.37 L6.63 19.59 L4.41 17.37 L5.63 15.36 L5.12 14.13 L2.83 13.57 L2.83 10.43 L5.12 9.87 L5.63 8.64 L4.41 6.63 L6.63 4.41 L8.64 5.63 L9.87 5.12 L10.43 2.83 L13.57 2.83 L14.13 5.12 L15.36 5.63 L17.37 4.41 L19.59 6.63 L18.37 8.64 Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 19h9.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 10.1 4.5 4.5 0 0 0 7.5 19z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 13h1M11.5 13h1M15.5 13h1M7.5 16.5h1M11.5 16.5h1"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><path d="M4.5 9.5h12v4.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M16.5 11h1.25a2.5 2.5 0 0 1 0 5H16"/><path d="M8.5 3.5c-.8 1 .8 1.8 0 3M12.5 3.5c-.8 1 .8 1.8 0 3"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M6 3.5l12 7.2-5.2 1.3 3.2 6.2-2.6 1.3-3.2-6.2L6 17z"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 15.5h17M15 18h2.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  </defs>
+</svg>
+
+<header class="wrap top">
+  <a class="brand" href="#"><img src="assets/icon.svg" alt="" width="30" height="30">Clockendar</a>
+  <nav>
+    <a href="#get-started">Get started</a>
+    <a href="#coffee">Buy me a coffee</a>
+  </nav>
+</header>
+
+<main>
+<div class="wrap">
+  <section class="stage" aria-labelledby="hero-title">
+    <div class="copy">
+      <h1 id="hero-title">
+        <span>Click the clock.</span><span>See your day.</span>
+      </h1>
+      <p class="lede">Clockendar shows your Google Calendar and the weather in a panel that opens when you click the clock on the Windows taskbar.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="download/Clockendar.exe" download>
+          <svg class="icon" aria-hidden="true"><use href="#i-dl"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn btn-quiet" href="#coffee">
+          <svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg>
+          Buy me a coffee
+        </a>
+      </div>
+      <p class="fine">Free, no account, no ads. Windows 11 and 10, version 1.6.0, 11 MB.</p>
+      <p class="try">
+        <svg class="icon" aria-hidden="true"><use href="#i-pointer"/></svg>
+        
+        Try it here: click the clock in the corner, a day in the calendar, or the cloud to see the weather.
+      </p>
+    </div>
+
+    <div class="desk">
+      <div class="flyout closed" id="flyout" role="region" aria-label="Clockendar">
+        <!-- Calendar view (follows the Windows look) -->
+        <div class="calv" id="calv">
+          <div class="fx-head">
+            <h2 id="fx-date"></h2>
+            <button class="ib" type="button" id="to-wx" aria-label="Weather"><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg></button>
+            <button class="ib" type="button" data-gear aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="div"></div>
+          <div class="month">
+            <span id="fx-month"></span>
+            <button class="ib" type="button" id="prev" aria-label="Previous month"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+            <button class="ib" type="button" id="next" aria-label="Next month"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+          </div>
+          <div class="grid" id="grid"></div>
+          <div class="div"></div>
+          <div class="dtitle" id="dtitle"></div>
+          <div class="rows" id="rows"></div>
+          <div class="status" id="status"></div>
+          <div class="div"></div>
+          <div class="fx-foot">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Notifications</span></span>
+            <span><span>Open in Google</span><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg></span>
+          </div>
+        </div>
+        <!-- Weather view (Clockendar look) -->
+        <div class="wxv" id="wxv" hidden>
+          <div class="fx-head">
+            <div class="place"><span>Gdańsk</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></div>
+            <button class="ib" type="button" id="to-cal" aria-label="Calendar"><svg class="icon" aria-hidden="true"><use href="#i-cal"/></svg></button>
+            <button class="ib" type="button" data-gear aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="div"></div>
+          <div class="now">
+            <img id="now-ic" src="assets/wx/cloudy.png" alt="">
+            <div class="tmp">4°</div>
+            <ul id="now-det"></ul>
+          </div>
+          <div class="div"></div>
+          <div class="hours" id="hours"></div>
+          <div class="div"></div>
+          <div class="days" id="days"></div>
+          <div class="wxfoot" id="wxfoot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="taskbar">
+      <div class="apps" aria-hidden="true">
+        <i style="--c:#6FA8DC"></i><i style="--c:#3B82C4"></i><i style="--c:#E8B23A"></i><i style="--c:#4FA35B"></i><i style="--c:#D9534F"></i><i style="--c:#8E7CE0"></i>
+      </div>
+      <div class="tray">
+        <svg class="icon" aria-hidden="true" style="transform:rotate(90deg)"><use href="#i-chev"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="#i-vol"/></svg>
+        <button class="clock" type="button" id="clock" aria-controls="flyout" aria-expanded="false" aria-label="Clock – click to open or close Clockendar">
+          <span id="clk-time">6:57 PM</span><span id="clk-date">12/3/2026</span>
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="block wrap" aria-labelledby="what-title">
+  <h2 id="what-title">Everything that matters today, one click away</h2>
+  <p class="intro">No browser, no hunting for the calendar tab. The clock is always on your screen anyway.</p>
+  <div class="what">
+    <article>
+      <h3><svg class="icon" aria-hidden="true"><use href="#i-cal"/></svg>Your calendars</h3>
+      <p>Events from Google Calendar, Outlook.com, iCloud and any service that offers an iCal link. Several calendars at once, each in its own colour. Click an event to open that day in your browser.</p>
+    </article>
+    <article>
+      <h3><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg>Weather</h3>
+      <p>Right now, for the next hours and up to 9 days ahead, with wind gusts. For the places you add – a name or coordinates from Google Maps will do. Forecasts come from MET Norway, the Norwegian Meteorological Institute.</p>
+    </article>
+    <article>
+      <h3><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>The Windows panel stays at hand</h3>
+      <p>Ctrl + click on the clock opens the usual Windows panel. Prefer it the other way round? It's one setting.</p>
+    </article>
+  </div>
+</section>
+
+<section class="block wrap" id="get-started" aria-labelledby="setup-title">
+  <h2 id="setup-title">Get started</h2>
+  <div class="setup">
+    <ol class="steps">
+      <li>
+        <h3>Download Clockendar and run it</h3>
+        <p>It's a single file, no installer. Keep it somewhere permanent, e.g. in Documents. The program starts together with Windows.</p>
+        <p class="note">The first time, Windows may show “Windows protected your PC”, because the program isn't digitally signed yet. Click <span class="ui">More info</span> and then <span class="ui">Run anyway</span>.</p>
+      </li>
+      <li>
+        <h3>Copy your calendar's secret iCal address</h3>
+        <p>In Google Calendar click <span class="ui">Settings</span>, pick your calendar on the left, go to <span class="ui">Integrate calendar</span> and copy the <span class="ui">Secret address in iCal format</span>.</p>
+      </li>
+      <li>
+        <h3>Paste it into Clockendar's settings</h3>
+        <p>Settings open by themselves the first time. Paste the address, click <span class="ui">Add</span> and you're done – now click the clock on your taskbar.</p>
+      </li>
+    </ol>
+    <svg class="illus" viewBox="0 0 120 104" role="img" aria-label="Clockendar">
+      <ellipse cx="58" cy="70" rx="54" ry="30" fill="var(--illus)"/>
+      <ellipse cx="84" cy="48" rx="32" ry="26" fill="var(--illus)"/>
+      <ellipse cx="27" cy="79" rx="27" ry="21" fill="var(--illus)"/>
+      <rect x="22" y="28" width="70" height="60" rx="10" fill="var(--grid)"/>
+      <rect x="24" y="30" width="66" height="56" rx="8" fill="var(--paper)"/>
+      <rect x="22" y="28" width="70" height="18" rx="10" fill="var(--violet)"/>
+      <rect x="22" y="37" width="70" height="9" fill="var(--violet)"/>
+      <rect x="36" y="21" width="7" height="14" rx="3" fill="var(--icon)"/>
+      <rect x="71" y="21" width="7" height="14" rx="3" fill="var(--icon)"/>
+      <g fill="var(--grid)">
+        <rect x="32" y="54" width="13" height="9" rx="2"/><rect x="50" y="54" width="13" height="9" rx="2"/><rect x="68" y="54" width="13" height="9" rx="2"/>
+        <rect x="32" y="68" width="13" height="9" rx="2"/><rect x="50" y="68" width="13" height="9" rx="2"/><rect x="68" y="68" width="13" height="9" rx="2"/>
+      </g>
+      <circle cx="90" cy="30" r="18" fill="var(--paper)"/>
+      <circle cx="90" cy="30" r="15" fill="var(--violet)"/>
+      <svg x="80.5" y="20.5" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><use href="#i-gear"/></svg>
+      <g stroke="var(--violet)" stroke-width="2.5" stroke-linecap="round">
+        <path d="M104 13l6-8M110 22l8-3M97 7l1-6"/>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section class="block wrap" aria-labelledby="facts-title">
+  <h2 id="facts-title">In short</h2>
+  <dl class="facts">
+    <div><dt>System</dt><dd>Windows 11 or 10, 64-bit</dd></div>
+    <div><dt>Price</dt><dd>Free, no ads</dd></div>
+    <div><dt>Account</dt><dd>None needed</dd></div>
+    <div><dt>Look</dt><dd>Light, dark or same as Windows</dd></div>
+    <div><dt>Your data</dt><dd>Stay on your computer</dd></div>
+    <div><dt>Languages</dt><dd>20 <span class="langlist">– English, polski, Deutsch, français, español, italiano, português, Nederlands, čeština, русский, українська, Türkçe, Bahasa Indonesia, 日本語, 한국어, 简体中文, 繁體中文, हिन्दी, <bdi>العربية</bdi>, <bdi>עברית</bdi></span></dd></div>
+  </dl>
+</section>
+
+<section class="wrap" id="coffee" aria-labelledby="coffee-title">
+  <div class="coffee">
+    <svg class="cup icon" aria-hidden="true" style="stroke-width:1.1"><use href="#i-cup"/></svg>
+    <div>
+      <h2 id="coffee-title">Buy me a coffee</h2>
+      <p>Clockendar is free and will stay free. If it saves you a few clicks a day, you can buy its author a coffee on buycoffee.to. It makes it easier to find time for the next versions.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="https://buycoffee.to/clockendar" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg>
+          Buy me a coffee
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block wrap privacy" id="privacy" aria-labelledby="privacy-title">
+  <div>
+    <h2 id="privacy-title">Privacy policy</h2>
+    <p>Clockendar does not collect data about you. There are no accounts, ads or usage statistics, and nothing is sent to the author.</p>
+    <h3>What stays on your computer</h3>
+    <p>Settings – calendar addresses, weather places, language and look – as well as downloaded calendars and forecasts are stored only in the program's folder on your computer.</p>
+    <h3>What the program connects to</h3>
+    <ul>
+      <li>The calendar addresses you paste in yourself (e.g. Google Calendar), to download your events.</li>
+      <li>The MET Norway weather service (api.met.no), to download forecasts. It sends only the place's coordinates, rounded to about 10 metres.</li>
+      <li>The OpenStreetMap place search (Nominatim), only when you click <span class="ui">Search</span> in the weather settings. It sends the name you typed.</li>
+    </ul>
+    <p>Like with any connection, these services see your computer's IP address and follow their own privacy policies. The buttons that open Google Maps or your calendar in the browser only do so when you click them.</p>
+    <h3>This website</h3>
+    <p>clockendar.eu uses no cookies or analytics and loads nothing from other services. The hosting server may keep standard logs (IP address, time of visit) needed to run it.</p>
+    <h3>Contact</h3>
+    <p>Privacy questions: <a href="mailto:clockendar@proton.me">clockendar@proton.me</a></p>
+    <p class="date">Effective 3 December 2026.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Clockendar</span>
+    <a href="mailto:clockendar@proton.me">clockendar@proton.me</a>
+    <a href="#privacy">Privacy policy</a>
+    <span class="credits">Forecasts and weather icons: MET Norway (icons under the MIT licence).</span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // The demo speaks English; dates and times follow the visitor (US or international style).
+  const US = /^en-US\b/i.test(navigator.language || "");
+  const L = {
+    locale: US ? "en-US" : "en-GB", h12: US,
+    today: "Today", tomorrow: "Tomorrow", yesterday: "Yesterday", noEvents: "No events", allDay: "all day",
+    refreshed: "Refreshed ", wind: "wind", gust: "gusts", precip: "precip.", wxData: "Data: MET Norway · forecast from ",
+  };
+  const C = { blue: "#4CC2FF", green: "#6CCB5F", pink: "#FF99A4", yellow: "#FCE100", purple: "#C19BFF", orange: "#FF8C00" };
+  // Sample events, by days from today.
+  const EV = {
+    "-5": [["11:00", "12:00", C.purple, "School meeting"]],
+    "-2": [["16:00", "16:30", C.yellow, "Parcel pickup"]],
+    "0": [["09:00", "10:00", C.purple, "Weekly review"], ["13:00", "13:45", C.pink, "Dentist"], ["17:30", "19:00", C.green, "Workout"]],
+    "1": [[null, null, C.orange, "Marta's birthday"]],
+    "2": [["10:00", "11:30", C.blue, "Client meeting"]],
+    "4": [["19:00", "21:30", C.pink, "Cinema"]],
+    "6": [[null, null, C.green, "Mountain trip"]],
+    "7": [[null, null, C.green, "Mountain trip"]],
+    "9": [["08:00", "09:00", C.blue, "Car service"]],
+    "12": [["18:00", "22:00", C.orange, "Team dinner"]],
+  };
+  const WX = {
+    now: { wind: 6, gust: 11, pr: 0 },
+    hours: [["cloudy", 4, 0, 11], ["cloudy", 4, 0, 12], ["lightrain", 3, .3, 13], ["lightrain", 3, .5, 12],
+            ["cloudy", 3, 0, 10], ["partlycloudy", 2, 0, 9], ["partlycloudy", 2, 0, 9]],
+    days: [["cloudy", 2, 5, .4, 12], ["lightrain", 3, 6, 2.1, 14], ["partlycloudy_day", 1, 4, 0, 9], ["fair_day", -1, 3, 0, 7],
+           ["lightsnow", -2, 1, 1, 10], ["sleet", 0, 3, 3.2, 15], ["cloudy", 1, 4, .2, 11], ["partlycloudy_day", 0, 3, 0, 8]],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const diffDays = (a, b) => Math.round((day0(a) - day0(b)) / 86400000);
+  let today = day0(new Date());
+  let selected = today, viewY = today.getFullYear(), viewM = today.getMonth();
+  let open = false;
+
+  const fmt = (d, o) => new Intl.DateTimeFormat(L.locale, o).format(d);
+  const clockOpts = L.h12 ? { hour: "numeric", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  const timeNow = () => fmt(new Date(), clockOpts);
+  const hm = (s) => {
+    if (!L.h12) return s;
+    const [h, m] = s.split(":").map(Number);
+    return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0");
+  };
+  const span = (a, b) => hm(a) + "–" + hm(b) + (L.h12 ? (+b.slice(0, 2) < 12 ? " AM" : " PM") : "");
+  const hourLabel = (h) => L.h12 ? ((h + 11) % 12 + 1) + (h < 12 ? "a" : "p") : String(h).padStart(2, "0");
+  const firstDay = () => {
+    try { const loc = new Intl.Locale(navigator.language || L.locale); const wi = loc.weekInfo || loc.getWeekInfo(); return wi.firstDay % 7; }
+    catch (e) { return US ? 0 : 1; }
+  };
+  const evFor = (d) => EV[String(diffDays(d, today))] || [];
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function dayTitle(d) {
+    const k = diffDays(d, today);
+    if (k === 0) return L.today;
+    if (k === 1) return L.tomorrow;
+    if (k === -1) return L.yesterday;
+    return fmt(d, { weekday: "long", day: "numeric", month: "long" });
+  }
+
+  function renderClock() {
+    $("clk-time").textContent = timeNow();
+    $("clk-date").textContent = fmt(new Date(), US ? { day: "numeric", month: "numeric", year: "numeric" } : { day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+
+  function renderCal() {
+    $("fx-date").textContent = fmt(new Date(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("fx-month").textContent = fmt(new Date(viewY, viewM, 1), { month: "long", year: "numeric" });
+    const fd = firstDay();
+    const first = new Date(viewY, viewM, 1);
+    const start = addDays(first, -((first.getDay() - fd + 7) % 7));
+    let html = "";
+    for (let i = 0; i < 7; i++) html += `<div class="wd">${fmt(new Date(2023, 0, 1 + (fd + i) % 7), { weekday: "short" })}</div>`;
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(start, i);
+      const evs = evFor(d);
+      const cls = ["day"];
+      if (d.getMonth() !== viewM) cls.push("out");
+      if (+d === +today) cls.push("today"); else if (+d === +selected) cls.push("sel");
+      const label = fmt(d, { weekday: "long", day: "numeric", month: "long" });
+      html += `<button type="button" class="${cls.join(" ")}" data-d="${i}" aria-label="${esc(label)}"${+d === +selected ? ' aria-pressed="true"' : ""}><b>${d.getDate()}</b>${evs.length ? `<i style="--dot:${evs[0][2]}"></i>` : ""}</button>`;
+    }
+    $("grid").innerHTML = html;
+    $("grid").onclick = (e) => {
+      const b = e.target.closest(".day");
+      if (!b) return;
+      selected = addDays(start, +b.dataset.d);
+      if (selected.getMonth() !== viewM || selected.getFullYear() !== viewY) { viewY = selected.getFullYear(); viewM = selected.getMonth(); }
+      renderCal();
+      const again = $("grid").querySelector('[aria-pressed="true"]') || $("grid").querySelector(".today");
+      if (again) again.focus();
+    };
+    $("dtitle").textContent = dayTitle(selected);
+    const evs = evFor(selected);
+    $("rows").innerHTML = evs.length
+      ? evs.map((e) => `<div class="row"><span class="bar" style="--c:${e[2]}"></span><span class="t">${e[0] ? span(e[0], e[1]) : L.allDay}</span><span class="s">${esc(e[3])}</span></div>`).join("")
+      : `<div class="row none">${L.noEvents}</div>`;
+    $("status").textContent = L.refreshed + timeNow();
+  }
+
+  function renderWx() {
+    const now = new Date();
+    const h0 = now.getHours();
+    const night = (h) => h < 7 || h >= 16;
+    const sym = (s, h) => s === "partlycloudy" ? (night(h) ? "partlycloudy_night" : "partlycloudy_day") : s;
+    const w = WX.now;
+    $("now-det").innerHTML = `<li>${L.wind} ${w.wind} m/s ↙</li><li>${L.gust} ${w.gust} m/s</li><li>${L.precip} ${w.pr.toFixed(1)} mm</li>`;
+    const hrs = WX.hours.map((x, i) => [(h0 + 1 + i) % 24, ...x]);
+    let h = `<div class="lb h"></div>` + hrs.map((x) => `<div class="h">${hourLabel(x[0])}</div>`).join("");
+    h += `<div class="lb ic"></div>` + hrs.map((x) => `<div class="ic"><img src="assets/wx/${sym(x[1], x[0])}.png" alt=""></div>`).join("");
+    h += `<div class="lb tp" style="font-weight:400;font-size:12px">temp.</div>` + hrs.map((x) => `<div class="tp">${x[2]}°</div>`).join("");
+    h += `<div class="lb pr">${L.precip}</div>` + hrs.map((x) => `<div class="pr">${x[3] >= .05 ? x[3].toFixed(1) : "–"}</div>`).join("");
+    h += `<div class="lb gu">${L.gust}</div>` + hrs.map((x) => `<div class="gu">${x[4]}</div>`).join("");
+    $("hours").innerHTML = h;
+    $("days").innerHTML = WX.days.map((x, i) => {
+      const d = addDays(today, i);
+      const name = i === 0 ? L.today : i === 1 ? L.tomorrow
+        : fmt(d, { weekday: "short" }) + " " + (US ? (d.getMonth() + 1) + "/" + d.getDate() : d.getDate() + "/" + (d.getMonth() + 1));
+      return `<div class="drow"><b>${name}</b><img src="assets/wx/${x[0]}.png" alt=""><span class="mm">${x[1]}° / ${x[2]}°</span><span class="pp">${x[3] >= .05 ? x[3].toFixed(1) + " mm" : "–"}</span><span class="gg">${x[4]} m/s</span></div>`;
+    }).join("");
+    $("wxfoot").textContent = L.wxData + fmt(new Date(now.getTime() - 22 * 60000), clockOpts);
+  }
+
+  function setView(v) {
+    $("calv").hidden = v !== "cal";
+    $("wxv").hidden = v !== "wx";
+    $("flyout").classList.toggle("wx", v === "wx");
+    (v === "wx" ? $("to-cal") : $("to-wx")).focus({ preventScroll: true });
+  }
+
+  function setOpen(o) {
+    open = o;
+    $("flyout").classList.toggle("closed", !o);
+    $("clock").setAttribute("aria-expanded", String(o));
+    if (o) { today = day0(new Date()); renderCal(); renderWx(); }
+  }
+
+  $("clock").addEventListener("click", () => setOpen(!open));
+  $("to-wx").addEventListener("click", () => setView("wx"));
+  $("to-cal").addEventListener("click", () => setView("cal"));
+  $("prev").addEventListener("click", () => { const d = new Date(viewY, viewM - 1, 1); viewY = d.getFullYear(); viewM = d.getMonth(); renderCal(); });
+  $("next").addEventListener("click", () => { const d = new Date(viewY, viewM + 1, 1); viewY = d.getFullYear(); viewM = d.getMonth(); renderCal(); });
+  document.querySelectorAll("[data-gear]").forEach((b) => b.addEventListener("click", () => $("get-started").scrollIntoView()));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) { setOpen(false); $("clock").focus(); } });
+
+  renderClock(); renderCal(); renderWx();
+  setInterval(renderClock, 15000);
+  // The one moment of motion: the panel rises from the clock, as it does in Windows.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => setOpen(true), still ? 0 : 700);
+})();
+</script>
+</body>
+</html>

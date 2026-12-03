@@ -1,0 +1,11 @@
+# Strony z repozytorium aufgussworld/websites – kontener `websites` (/srv/websites/server/compose.yml).
+# Na serwerze: /srv/caddy/sites/websites.caddy (kopiuje go server/install.sh).
+clockendar.eu {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy websites:80
+}
+
+www.clockendar.eu {
+	redir https://clockendar.eu{uri} permanent
+}

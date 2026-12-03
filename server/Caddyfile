@@ -1,0 +1,29 @@
+# Serwer stron statycznych (kontener `websites`, server/compose.yml). Ruch z internetu przychodzi przez wspólną bramę
+# Caddy serwera (/srv/caddy, HTTPS i certyfikaty) – tu tylko zwykłe HTTP w sieci Docker `edge`.
+# Nowa strona: katalog <domena>/ w repozytorium + blok poniżej + wpis w edge-websites.caddy (README.md).
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+(wspolne) {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	header /assets/* Cache-Control "public, max-age=86400"
+	header /download/* Cache-Control "no-cache"
+	file_server {
+		hide .*
+	}
+}
+
+http://clockendar.eu {
+	root * /srv/www/clockendar.eu
+	import wspolne
+}
