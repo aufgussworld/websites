@@ -25,5 +25,34 @@
 
 http://clockendar.eu {
 	root * /srv/www/clockendar.eu
+
+	# Licznik pobrań: do dziennika trafiają tylko pobrania programu i sprawdzenia aktualizacji,
+	# bez adresu IP, portu i nagłówków. Liczy je server/count_downloads.py.
+	@niezliczane not path /download/* /version.json
+	log_skip @niezliczane
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+
+	# Wyniki licznika (stats/ poza gitem) dla strony /statystyki/.
+	handle /statystyki/dane.json {
+		root * /srv/www/stats
+		rewrite * /clockendar.json
+		header Cache-Control "no-cache"
+		file_server
+	}
+
 	import wspolne
 }

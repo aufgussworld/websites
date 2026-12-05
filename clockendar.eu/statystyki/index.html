@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Clockendar – statystyki pobrań</title>
+<link rel="icon" href="../favicon.ico" sizes="any">
+<style>
+:root {
+  --bg: #F5F4FD; --ink: #16132E; --ink2: #4A4766; --line: #DCDAF2; --card: #FBFBFF; --head: #E6E4FA; --violet: #5B44AB;
+  --text: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17142B; --ink: #ECEAFB; --ink2: #B7B2D9; --line: #342E5C; --card: #201C3A; --head: #2A2450; --violet: #B3A4FF; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--text); }
+main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .25rem; }
+h2 { font-size: 1.1rem; margin: 2.25rem 0 .75rem; }
+.meta, .note { color: var(--ink2); font-size: .9rem; }
+.big { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.75rem; }
+.big div { flex: 1 1 12rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
+.big b { display: block; font-size: 2.25rem; line-height: 1.1; color: var(--violet); font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { background: var(--head); font-weight: 600; font-size: .9rem; }
+td.zero { color: var(--ink2); }
+#blad { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Clockendar – pobrania ze strony</h1>
+<p class="meta" id="stan">Wczytywanie…</p>
+
+<div id="dane" hidden>
+  <div class="big">
+    <div><b id="razem">0</b>pobrań programu od początku liczenia</div>
+    <div><b id="tydzien">0</b>sprawdzeń aktualizacji w ostatnich 7 dniach</div>
+  </div>
+
+  <h2>Pobrania według wersji</h2>
+  <table><thead><tr><th>Wersja</th><th>Pobrania</th></tr></thead><tbody id="wersje"></tbody></table>
+
+  <h2>Ostatnie 30 dni</h2>
+  <table><thead><tr><th>Dzień</th><th>Pobrania</th><th>Sprawdzenia aktualizacji</th></tr></thead><tbody id="dni"></tbody></table>
+
+  <h2>Co tu jest liczone</h2>
+  <p class="note">Pobrania to ściągnięcia pliku Clockendar-….exe z clockendar.eu (mogą wśród nich być roboty wyszukiwarek).
+  Instalacje ze Sklepu Microsoft są tylko w Centrum partnerskim. Sprawdzenia aktualizacji wysyłają kopie programu spoza
+  Sklepu: każda raz w tygodniu, więc suma z 7 dni to mniej więcej liczba używanych kopii (plus ręczne „Sprawdź teraz”).
+  Licznik zapisuje tylko dzień i plik, bez adresów IP. Dni według czasu polskiego.</p>
+</div>
+
+<p id="blad" hidden>Licznik nie zebrał jeszcze danych. Pierwsze liczby pojawią się kilka minut po pierwszym pobraniu
+albo sprawdzeniu aktualizacji.</p>
+</main>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const num = (n) => (n || 0).toLocaleString("pl-PL");
+  let s;
+  try {
+    const r = await fetch("dane.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    s = await r.json();
+  } catch (e) {
+    $("stan").textContent = "";
+    $("blad").hidden = false;
+    return;
+  }
+  const dl = s.downloads || {}, checks = (s.checks && s.checks.days) || {}, days = dl.days || {};
+  $("stan").textContent = s.updated ? "Zaktualizowano " + s.updated + " (co 5 minut)." : "";
+
+  // Ostatnie 30 dni według czasu polskiego, od dziś wstecz.
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date());
+  const [y, m, d] = today.split("-").map(Number);
+  const list = [];
+  for (let i = 0; i < 30; i++) list.push(new Date(Date.UTC(y, m - 1, d - i, 12)).toISOString().slice(0, 10));
+
+  $("razem").textContent = num(dl.total);
+  $("tydzien").textContent = num(list.slice(0, 7).reduce((a, k) => a + (checks[k] || 0), 0));
+
+  const row = (cells) => {
+    const tr = document.createElement("tr");
+    cells.forEach((c, i) => {
+      const td = document.createElement("td");
+      td.textContent = i ? num(c) : c;
+      if (i && !c) td.className = "zero";
+      tr.append(td);
+    });
+    return tr;
+  };
+  const cmp = (a, b) => { const x = a.split(".").map(Number), y2 = b.split(".").map(Number);
+    for (let i = 0; i < 3; i++) if (x[i] !== y2[i]) return y2[i] - x[i]; return 0; };
+  const versions = Object.keys(dl.versions || {}).sort(cmp);
+  if (!versions.length) $("wersje").append(row(["jeszcze brak", 0]));
+  versions.forEach((v) => $("wersje").append(row([v, dl.versions[v]])));
+
+  const fmt = new Intl.DateTimeFormat("pl-PL", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" });
+  list.forEach((k) => $("dni").append(row([fmt.format(new Date(k + "T12:00:00Z")), days[k] || 0, checks[k] || 0])));
+  $("dane").hidden = false;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Sprawdza konfigurację serwera stron przed wdrożeniem: testy licznika pobrań, poprawność server/Caddyfile
+# i próbę z prawdziwym Caddy (co trafia do dziennika i jak to liczy server/count_downloads.py).
+name: Serwer
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  sprawdz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testy licznika
+        run: python3 -m unittest discover -s server/tests -v
+
+      - name: Sprawdzenie Caddyfile
+        run: docker run --rm --network none -v "$PWD:/srv/www:ro" caddy:2 caddy validate --config /srv/www/server/Caddyfile --adapter caddyfile
+
+      - name: Próba z prawdziwym Caddy
+        run: |
+          set -euo pipefail
+          mkdir -p stats && echo '{"downloads": {"total": 7}}' > stats/clockendar.json
+          docker run -d --name web -p 8080:80 -v "$PWD:/srv/www:ro" caddy:2 \
+            caddy run --config /srv/www/server/Caddyfile --adapter caddyfile
+          h='Host: clockendar.eu'; u=http://127.0.0.1:8080
+          for i in $(seq 30); do curl -sf -o /dev/null -H "$h" $u/ && break; sleep 1; done
+          curl -sf -o /dev/null -H "$h" $u/statystyki/
+          curl -sf -o /dev/null -H "$h" $u/download/Clockendar-1.8.2.exe
+          curl -sf -o /dev/null -H "$h" "$u/version.json?x=1"
+          curl -s  -o /dev/null -H "$h" $u/download/Clockendar-9.9.9.exe
+          curl -sI -o /dev/null -H "$h" $u/download/Clockendar-1.8.2.exe
+          curl -sf -H "$h" $u/statystyki/dane.json | grep -q '"total": 7'
+          curl -sf -H "$h" -D - -o /dev/null $u/statystyki/dane.json | grep -qi '^cache-control: no-cache'
+          sleep 2
+          docker logs web > caddy.log 2>&1
+          python3 server/tests/check_caddy_logs.py caddy.log
+
+      - name: Dziennik Caddy (przy błędzie)
+        if: failure()
+        run: cat caddy.log 2>/dev/null || docker logs web

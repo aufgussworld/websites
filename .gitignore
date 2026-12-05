@@ -1,0 +1,3 @@
+# Liczniki z serwera (server/count_downloads.py) – tylko na serwerze, nigdy w repozytorium.
+/stats/
+__pycache__/
